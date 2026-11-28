@@ -188,40 +188,34 @@ function App() {
     }
   };
 
-  // Titel-knop: start de wachtrij, of pauzeer/hervat ze als ze al loopt.
+  // Titel-knop: start de wachtrij, of stop ze als ze al loopt.
   const handleQueueToggle = () => {
     if (queue.length === 0) {
       startQueue();
       return;
     }
-    if (isPlaying) {
-      audioInstance.pause();
-      videoRef.current?.pause();
-    } else if (currentMedia?.type === 'video') {
-      videoRef.current?.play().catch(() => {});
-    } else {
-      audioInstance.play().catch(() => {});
-    }
-  };
-
-  const handleMediaClick = (item: MediaItem) => {
     setQueue([]);
     setQueuePos(-1);
-    if (item.type === 'video') {
-      audioInstance.pause();
-      setCurrentMedia(item);
-      setViewMode('video');
-      setIsPlaying(true);
-    } else {
-      if (currentMedia?.id === item.id) {
-        if (isPlaying) audioInstance.pause();
-        else audioInstance.play().catch((e: any) => console.error(e));
-        setIsPlaying(!isPlaying);
-      } else {
-        audioInstance.pause();
-        setCurrentMedia(item);
-        setIsPlaying(true);
-      }
+    setCurrentMedia(null);
+    setIsPlaying(false);
+    audioInstance.pause();
+    videoRef.current?.pause();
+  };
+
+  // Een item aanklikken start de wachtrij bij dat item; de rest speelt door.
+  const handleMediaClick = (item: MediaItem) => {
+    const items = currentMediaItems;
+    const idx = items.findIndex((i) => i.id === item.id);
+    if (idx < 0) return;
+    setQueue(items);
+    setQueuePos(idx);
+    setCurrentMedia(item);
+    setIsPlaying(true);
+    setViewMode(item.type === 'video' ? 'video' : 'reader');
+    if (item.type === 'audio') {
+      audioInstance.src = item.url;
+      audioInstance.load();
+      audioInstance.play().catch((e: any) => console.error(e));
     }
   }
 
@@ -295,7 +289,9 @@ function App() {
                   className="flex items-center gap-2 uppercase tracking-widest font-black transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                   style={{ color: queue.length > 0 ? (isPlaying ? '#16a34a' : '#dc2626') : '#2980b9' }}
                 >
-                  {queue.length > 0 && isPlaying ? (
+                  {queue.length === 0 ? (
+                    <div className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: '#2980b9' }} />
+                  ) : isPlaying ? (
                     <Play size={10} fill="currentColor" className="shrink-0" />
                   ) : (
                     <Pause size={10} fill="currentColor" className="shrink-0" />
