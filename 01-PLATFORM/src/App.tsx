@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import ReactMarkdown from 'react-markdown'
 import bookData from './data/book.json'
 import mediaIndex from './data/media.json'
@@ -57,6 +57,12 @@ function App() {
   const [isPlaying, setIsPlaying] = useState(false)
   const [currentMedia, setCurrentMedia] = useState<MediaItem | null>(null)
 
+  // Speel-wachtrij: één klik start de hele lijst, elk item speelt na het vorige.
+  // De wachtrij zelf is leeg zodra de gebruiker handmatig iets aanklikt.
+  const [queue, setQueue] = useState<MediaItem[]>([])
+  const [queuePos, setQueuePos] = useState(-1)
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+
   // Use a persistent Audio object instead of a DOM element to prevent echo/duplicates
   const audioInstance = useMemo(() => new Audio(), []);
 
@@ -64,7 +70,10 @@ function App() {
   useEffect(() => {
     const handlePlay = () => setIsPlaying(true);
     const handlePause = () => setIsPlaying(false);
-    const handleEnded = () => setIsPlaying(false);
+    const handleEnded = () => {
+      setIsPlaying(false);
+      advanceRef.current();
+    };
 
     audioInstance.addEventListener('play', handlePlay);
     audioInstance.addEventListener('pause', handlePause);
@@ -135,7 +144,69 @@ function App() {
 
   const currentIndex = allChapters.findIndex(c => c.id === activeChapterId);
 
+  // --- Wachtrijlogica -------------------------------------------------------
+  // Eén klik op "Speel alles" vult de wachtrij; elk afgelopen item schuift door.
+  const advanceRef = useRef<() => void>(() => {});
+
+  const playFromQueue = (pos: number) => {
+    if (pos < 0 || pos >= queue.length) {
+      setQueue([]);
+      setQueuePos(-1);
+      setCurrentMedia(null);
+      setIsPlaying(false);
+      return;
+    }
+    const item = queue[pos];
+    setQueuePos(pos);
+    setCurrentMedia(item);
+    setIsPlaying(true);
+    setViewMode(item.type === 'video' ? 'video' : 'reader');
+    if (item.type === 'audio') {
+      audioInstance.src = item.url;
+      audioInstance.load();
+      audioInstance.play().catch((e: any) => console.error('Playback failed', e));
+    }
+  };
+
+  advanceRef.current = () => {
+    if (queuePos < 0) return;
+    playFromQueue(queuePos + 1);
+  };
+
+  const startQueue = () => {
+    const items = currentMediaItems;
+    if (items.length === 0) return;
+    setQueue(items);
+    setQueuePos(0);
+    setCurrentMedia(items[0]);
+    setIsPlaying(true);
+    setViewMode(items[0].type === 'video' ? 'video' : 'reader');
+    if (items[0].type === 'audio') {
+      audioInstance.src = items[0].url;
+      audioInstance.load();
+      audioInstance.play().catch((e: any) => console.error('Playback failed', e));
+    }
+  };
+
+  // Titel-knop: start de wachtrij, of pauzeer/hervat ze als ze al loopt.
+  const handleQueueToggle = () => {
+    if (queue.length === 0) {
+      startQueue();
+      return;
+    }
+    if (isPlaying) {
+      audioInstance.pause();
+      videoRef.current?.pause();
+    } else if (currentMedia?.type === 'video') {
+      videoRef.current?.play().catch(() => {});
+    } else {
+      audioInstance.play().catch(() => {});
+    }
+  };
+
   const handleMediaClick = (item: MediaItem) => {
+    setQueue([]);
+    setQueuePos(-1);
     if (item.type === 'video') {
       audioInstance.pause();
       setCurrentMedia(item);
@@ -216,9 +287,25 @@ function App() {
         <nav className="flex-1 overflow-y-auto px-6 py-2 pb-12">
           {sidebarMode === 'media' ? (
             <div className="animate-in fade-in duration-300">
-              <div className="text-[10px] uppercase tracking-widest text-[#2980b9] mb-4 font-black flex items-center gap-2">
-                <div className="w-1.5 h-1.5 rounded-full bg-[#2980b9] animate-pulse"></div>
-                {version === 'nl' ? 'Media Bibliotheek' : 'Media Library'}
+              <div className="text-[10px] uppercase tracking-widest mb-4 font-black flex items-center gap-2">
+                <button
+                  onClick={handleQueueToggle}
+                  disabled={currentMediaItems.length === 0}
+                  title={version === 'nl' ? 'Speel de volledige lijst af' : 'Play the full list'}
+                  className="flex items-center gap-2 uppercase tracking-widest font-black transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                  style={{ color: queue.length > 0 ? (isPlaying ? '#16a34a' : '#dc2626') : '#2980b9' }}
+                >
+                  <div
+                    className={`w-1.5 h-1.5 rounded-full ${queue.length > 0 && isPlaying ? 'animate-pulse' : ''}`}
+                    style={{ backgroundColor: queue.length > 0 ? (isPlaying ? '#16a34a' : '#dc2626') : '#2980b9' }}
+                  />
+                  {version === 'nl' ? 'Media Bibliotheek' : 'Media Library'}
+                </button>
+                {queue.length > 0 && (
+                  <span className="ml-auto font-mono tracking-normal text-[10px] opacity-70">
+                    {queuePos + 1}/{queue.length}
+                  </span>
+                )}
               </div>
               <div className="space-y-3">
                 {currentMediaItems.length > 0 ? currentMediaItems.map((item) => (
@@ -345,9 +432,14 @@ function App() {
             <div className="w-full h-full bg-black flex flex-col items-center justify-center p-8 animate-in fade-in zoom-in-95 duration-500">
               <div className="max-w-5xl w-full aspect-video bg-slate-900 rounded-2xl overflow-hidden shadow-2xl relative group">
                 <video
+                  ref={videoRef}
                   src={currentMedia.url}
                   controls
                   autoPlay
+                  onEnded={() => {
+                    setIsPlaying(false);
+                    advanceRef.current();
+                  }}
                   className="w-full h-full object-contain"
                 />
               </div>
