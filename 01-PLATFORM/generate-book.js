@@ -16,7 +16,7 @@ function cleanTitle(title) {
     // Remove numbering like H01_ or 01_
     return title
         .replace(/^H\d+[-_]/, '')  // Matches H01_ or H01-
-        .replace(/^\d+[-_]/, '')   // Matches 01_ or 01-
+        .replace(/^\d+[a-z]?[-_]/, '')   // Matches 01_, 01-, 04b_
         .replace(/\.md$/, '')      // Remove .md
         .replace(/[-_]/g, ' ')     // Replace dashes and underscores with spaces
         .trim();
