@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "predev": "node generate-media.js",
+    "prebuild": "node generate-media.js",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview"

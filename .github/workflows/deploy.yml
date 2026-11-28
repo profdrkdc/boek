@@ -3,6 +3,9 @@ name: Deploy Competente Lezer Platform
 on:
   push:
     branches: ["main"]
+    paths:
+      - '01-PLATFORM/**'
+      - '.github/workflows/deploy.yml'
   workflow_dispatch:
 
 permissions:
