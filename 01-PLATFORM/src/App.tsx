@@ -295,10 +295,11 @@ function App() {
                   className="flex items-center gap-2 uppercase tracking-widest font-black transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                   style={{ color: queue.length > 0 ? (isPlaying ? '#16a34a' : '#dc2626') : '#2980b9' }}
                 >
-                  <div
-                    className={`w-1.5 h-1.5 rounded-full ${queue.length > 0 && isPlaying ? 'animate-pulse' : ''}`}
-                    style={{ backgroundColor: queue.length > 0 ? (isPlaying ? '#16a34a' : '#dc2626') : '#2980b9' }}
-                  />
+                  {queue.length > 0 && isPlaying ? (
+                    <Play size={10} fill="currentColor" className="shrink-0" />
+                  ) : (
+                    <Pause size={10} fill="currentColor" className="shrink-0" />
+                  )}
                   {version === 'nl' ? 'Media Bibliotheek' : 'Media Library'}
                 </button>
                 {queue.length > 0 && (
